@@ -1,0 +1,78 @@
+name: lab2
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab2-db
+    env_file: ./db/.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/check_db.sh:/checks/check_db.sh:ro
+    networks:
+      - lab2_net
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/checks/check_db.sh"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    stop_grace_period: 30s
+    labels:
+      lab.component: database
+
+  init:
+    image: postgres:16-alpine
+    container_name: lab2-init
+    user: postgres
+    env_file: ./init/.env
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh"]
+    command: ["/init/migrate.sh"]
+    volumes:
+      - ./init/migrate.sh:/init/migrate.sh:ro
+      - ./init/001_schema.sql:/init/001_schema.sql:ro
+    restart: "no"
+    networks:
+      - lab2_net
+    labels:
+      lab.component: migration
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lab2-cinema:1.0.0
+    container_name: lab2-app
+    env_file: ./.env
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+    command: ["python", "-u", "app.py"]
+    ports:
+      - "127.0.0.1:8080:8000"
+    networks:
+      - lab2_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+    stop_grace_period: 30s
+    cpus: 0.5
+    mem_limit: 256m
+    labels:
+      lab.component: application
+
+volumes:
+  postgres_data:
+
+networks:
+  lab2_net:
+    driver: bridge
