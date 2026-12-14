@@ -32,3 +32,9 @@ python3 scripts/smoke_test.py --existing-title 'НАЗВАНИЕ ИЗ ВЫВОД
 ```
 
 Логи: `docker compose logs db init app`. Команда `docker compose down` сохраняет данные; `docker compose down -v` удаляет том базы и все добавленные фильмы.
+
+## Вопросы
+
+**Как ограничить CPU и память сервиса?** В `docker-compose.yml` у `app` заданы `cpus: 0.5` и `mem_limit: 256m`. Это лимиты в половину одного ядра и 256 МиБ памяти.
+
+**Как запустить один сервис?** Укажите его имя. Например, `docker compose up -d --no-deps db` запустит только `db`. Без `--no-deps` Compose также запустит зависимости сервиса.
